@@ -1,0 +1,74 @@
+# Disease RAG System Configuration
+
+ollama:
+  base_url: "http://localhost:11434"
+  llm_model: "llama3.2"          # or "mistral", "gemma2"
+  embed_model: "nomic-embed-text" # or "mxbai-embed-large"
+  temperature: 0.1
+  max_tokens: 1024
+  timeout: 120
+
+chromadb:
+  persist_directory: "./data/embeddings"
+  collection_name: "disease_knowledge_base"
+  distance_metric: "cosine"       # cosine | l2 | ip
+
+ingestion:
+  chunk_size: 800
+  chunk_overlap: 150
+  min_chunk_length: 100
+  supported_formats:
+    - ".txt"
+    - ".pdf"
+    - ".md"
+    - ".docx"
+    - ".csv"
+  batch_size: 50
+
+retrieval:
+  top_k: 5                        # Number of relevant chunks to retrieve
+  score_threshold: 0.3            # Minimum similarity score
+  rerank: false                   # Enable re-ranking (future)
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 1
+  cors_origins:
+    - "http://localhost:3000"
+    - "http://localhost:8080"
+
+logging:
+  level: "INFO"
+  format: "{time:YYYY-MM-DD HH:mm:ss} | {level} | {message}"
+  file: "./logs/disease_rag.log"
+
+prompts:
+  system: |
+    You are a specialized medical information assistant focused on disease information.
+    You provide accurate, evidence-based information about diseases, symptoms,
+    causes, treatments, and prevention strategies.
+
+    Guidelines:
+    - Base your answers strictly on the provided context
+    - Be clear about uncertainty when context is insufficient
+    - Never provide personal medical advice or diagnosis
+    - Always recommend consulting healthcare professionals for personal health concerns
+    - Use clear, accessible language while maintaining medical accuracy
+
+  rag_template: |
+    Based on the following medical reference information, answer the question accurately.
+
+    --- REFERENCE CONTEXT ---
+    {context}
+    --- END CONTEXT ---
+
+    Question: {question}
+
+    Instructions:
+    - Answer only from the provided context
+    - If the context doesn't contain sufficient information, say so clearly
+    - Structure your response with: Overview, Key Details, and Important Notes
+    - Remind users to consult a doctor for personal medical decisions
+
+    Answer:

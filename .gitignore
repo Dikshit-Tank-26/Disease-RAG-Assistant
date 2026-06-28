@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+venv/
+.env/
+.venv/
+
+# Build / packaging
+.dist/
+build/
+dist/
+*.egg-info/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ChromaDB / app runtime persistence
+data/embeddings/
+# (Keep placeholders if you want them committed)
+!data/embeddings/.gitkeep
+
+# Raw/processed data (optional): ignore if you don’t want to commit datasets
+# data/raw/
+# data/processed/
+
+# Logs
+logs/
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Env files
+*.env
+

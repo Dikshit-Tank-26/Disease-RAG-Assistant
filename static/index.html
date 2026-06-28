@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Disease RAG Assistant</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --panel-2: #243044;
+      --text: #e8eef7;
+      --muted: #8fa3bf;
+      --accent: #3b82f6;
+      --accent-2: #22c55e;
+      --border: #2d3f57;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+
+    .app {
+      max-width: 900px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 24px 16px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .status {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    .status.ok { color: var(--accent-2); }
+    .status.bad { color: var(--danger); }
+
+    .chat {
+      flex: 1;
+      background: rgba(26, 35, 50, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-height: 420px;
+    }
+
+    .message {
+      max-width: 85%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .message.user {
+      align-self: flex-end;
+      background: var(--accent);
+      color: white;
+    }
+
+    .message.bot {
+      align-self: flex-start;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+
+    .message.system {
+      align-self: center;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 0;
+    }
+
+    .meta {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .composer {
+      margin-top: 16px;
+      display: flex;
+      gap: 10px;
+    }
+
+    textarea {
+      flex: 1;
+      resize: vertical;
+      min-height: 56px;
+      max-height: 160px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font: inherit;
+    }
+
+    textarea:focus {
+      outline: 2px solid rgba(59, 130, 246, 0.45);
+    }
+
+    button {
+      min-width: 110px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: white;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0 18px;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .examples {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+
+    .footer {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <h1>Disease RAG Assistant</h1>
+        <p>Ask medical disease questions powered by Ollama + ChromaDB</p>
+      </div>
+      <div id="status" class="status">Checking system...</div>
+    </header>
+
+    <div id="chat" class="chat">
+      <div class="message system">Ask about symptoms, causes, treatments, or prevention.</div>
+    </div>
+
+    <div class="examples">
+      <button type="button" class="chip" data-q="What are the symptoms of Type 2 Diabetes?">Diabetes symptoms</button>
+      <button type="button" class="chip" data-q="What are the treatments for Glaucoma?">Glaucoma treatment</button>
+      <button type="button" class="chip" data-q="How is malaria transmitted?">Malaria transmission</button>
+    </div>
+
+    <form id="form" class="composer">
+      <textarea id="question" placeholder="What are the symptoms of Glaucoma?" required minlength="3"></textarea>
+      <button id="submit" type="submit">Ask</button>
+    </form>
+
+    <div class="footer">For general information only. Not medical advice.</div>
+  </div>
+
+  <script>
+    const chat = document.getElementById("chat");
+    const form = document.getElementById("form");
+    const questionInput = document.getElementById("question");
+    const submitBtn = document.getElementById("submit");
+    const statusEl = document.getElementById("status");
+
+    function addMessage(text, role, meta) {
+      const div = document.createElement("div");
+      div.className = `message ${role}`;
+      div.textContent = text;
+      if (meta) {
+        const metaEl = document.createElement("div");
+        metaEl.className = "meta";
+        metaEl.textContent = meta;
+        div.appendChild(metaEl);
+      }
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+      return div;
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/health");
+        const data = await res.json();
+        statusEl.textContent = `${data.status} | ${data.llm_model} | ${data.total_documents} docs`;
+        statusEl.className = `status ${data.ollama_reachable ? "ok" : "bad"}`;
+      } catch {
+        statusEl.textContent = "API unavailable";
+        statusEl.className = "status bad";
+      }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const question = questionInput.value.trim();
+      if (!question) return;
+
+      submitBtn.disabled = true;
+      addMessage(question, "user");
+      questionInput.value = "";
+
+      const loading = addMessage("Thinking... this may take a few minutes on first run.", "bot");
+
+      try {
+        const res = await fetch("/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question }),
+        });
+
+        const data = await res.json();
+        loading.remove();
+
+        if (!res.ok) {
+          addMessage(data.detail || "Request failed.", "bot");
+          return;
+        }
+
+        const meta = `Model: ${data.model} | Sources: ${(data.sources || []).join(", ") || "none"} | Chunks: ${data.chunks_used}`;
+        addMessage(data.answer, "bot", meta);
+      } catch (err) {
+        loading.remove();
+        addMessage("Could not reach the server. Make sure the API is running.", "bot");
+      } finally {
+        submitBtn.disabled = false;
+        questionInput.focus();
+      }
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        questionInput.value = chip.dataset.q;
+        questionInput.focus();
+      });
+    });
+
+    loadHealth();
+    questionInput.focus();
+  </script>
+</body>
+</html>
